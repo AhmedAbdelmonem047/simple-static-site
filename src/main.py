@@ -1,5 +1,6 @@
 import os
 import shutil
+import sys
 from pathlib import Path
 
 from extract_title import extract_title
@@ -29,7 +30,7 @@ def copy_directory_recursive(src_dir, dst_dir, clean_dest=True):
             copy_directory_recursive(src_path, dst_path, clean_dest=False)
 
 
-def generate_page(from_path, template_path, dest_path):
+def generate_page(from_path, template_path, dest_path, basepath="/"):
     print(f"Generating page from {from_path} to {dest_path} using {template_path}")
 
     with open(from_path, "r", encoding="utf-8") as f:
@@ -41,8 +42,11 @@ def generate_page(from_path, template_path, dest_path):
     html_content = markdown_to_html_node(markdown_content).to_html()
     title = extract_title(markdown_content)
 
-    full_html = template_content.replace("{{ Title }}", title).replace(
-        "{{ Content }}", html_content
+    full_html = (
+        template_content.replace("{{ Title }}", title)
+        .replace("{{ Content }}", html_content)
+        .replace('href="/', f'href="{basepath}')
+        .replace('src="/', f'src="{basepath}')
     )
 
     dest_dir = os.path.dirname(dest_path)
@@ -53,7 +57,9 @@ def generate_page(from_path, template_path, dest_path):
         f.write(full_html)
 
 
-def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
+def generate_pages_recursive(
+    dir_path_content, template_path, dest_dir_path, basepath="/"
+):
     for entry in os.listdir(dir_path_content):
         src_path = os.path.join(dir_path_content, entry)
         dst_path = os.path.join(dest_dir_path, entry)
@@ -61,14 +67,19 @@ def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
         if os.path.isfile(src_path):
             if Path(src_path).suffix == ".md":
                 html_dest_path = str(Path(dst_path).with_suffix(".html"))
-                generate_page(src_path, template_path, html_dest_path)
+                generate_page(
+                    src_path, template_path, html_dest_path, basepath=basepath
+                )
         else:
-            generate_pages_recursive(src_path, template_path, dst_path)
+            generate_pages_recursive(
+                src_path, template_path, dst_path, basepath=basepath
+            )
 
 
 def main():
-    copy_directory_recursive("static", "public", clean_dest=True)
-    generate_pages_recursive("content", "template.html", "public")
+    basepath = sys.argv[1] if len(sys.argv) > 1 else "/"
+    copy_directory_recursive("static", "docs", clean_dest=True)
+    generate_pages_recursive("content", "template.html", "docs", basepath=basepath)
     node = TextNode("This is some anchor text", TextType.LINK, "https://www.boot.dev")
     print(node)
 
